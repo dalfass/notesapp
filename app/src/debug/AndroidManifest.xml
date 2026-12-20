@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Build debug boleh memakai http:// ke server lokal. Build release wajib https://. -->
+    <application android:usesCleartextTraffic="true" />
+
+</manifest>
