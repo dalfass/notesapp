@@ -17,13 +17,19 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Alamat server default. Emulator Android: localhost komputer = 10.0.2.2.
-        // Di HP fisik cukup ubah lewat ikon gear di layar login (tidak perlu build ulang).
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
+        // true = layar diblokir dari screenshot, screen recording, dan thumbnail recent apps.
+        // Ubah ke false hanya sementara kalau perlu screenshot untuk laporan.
+        buildConfigField("boolean", "SECURE_SCREENS", "true")
     }
 
     buildTypes {
+        debug {
+            // Emulator Android: localhost komputer = 10.0.2.2. Di HP fisik ubah lewat ikon gear di layar login.
+            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
+        }
         release {
+            // Wajib https://. Ganti dengan alamat backend yang sudah di-deploy.
+            buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -55,6 +61,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.security.crypto)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)

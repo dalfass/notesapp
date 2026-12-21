@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Token login tidak ikut di-backup atau dipindah ke perangkat lain (Android 12 ke atas). -->
+<!-- Sesi login tidak ikut di-backup atau dipindah ke perangkat lain (Android 12 ke atas). -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="auth_secure.xml" />
         <exclude domain="sharedpref" path="auth.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="auth_secure.xml" />
         <exclude domain="sharedpref" path="auth.xml" />
     </device-transfer>
 </data-extraction-rules>

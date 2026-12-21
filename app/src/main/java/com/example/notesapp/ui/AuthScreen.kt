@@ -1,6 +1,7 @@
 package com.example.notesapp.ui
 
 import android.util.Patterns
+import com.example.notesapp.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -243,7 +244,8 @@ private fun ServerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Emulator: http://10.0.2.2:8000/\nHP fisik: http://IP-LAPTOP:8000/ (satu Wi-Fi)",
+                    if (BuildConfig.DEBUG) "Emulator: http://10.0.2.2:8000/\nHP fisik: http://IP-LAPTOP:8000/ (satu Wi-Fi)"
+                    else "Alamat server wajib diawali https://",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

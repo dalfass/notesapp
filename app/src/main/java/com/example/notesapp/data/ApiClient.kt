@@ -2,6 +2,7 @@ package com.example.notesapp.data
 
 import android.content.Context
 import com.example.notesapp.BuildConfig
+import okhttp3.ConnectionSpec
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -20,7 +21,12 @@ object ApiClient {
 
     /** Alamat server yang sedang dipakai (pengaturan pengguna, atau default dari build.gradle). */
     val baseUrl: String
-        get() = tokenStore.baseUrl ?: BuildConfig.BASE_URL
+        get() {
+            val saved = tokenStore.baseUrl
+            // Build release hanya menerima alamat https://
+            val usable = saved != null && (BuildConfig.DEBUG || saved.startsWith("https://", ignoreCase = true))
+            return if (usable) saved!! else BuildConfig.BASE_URL
+        }
 
     fun init(context: Context) {
         if (initialized) return
@@ -38,16 +44,23 @@ object ApiClient {
     /** Mengembalikan URL yang valid dan berakhiran "/", atau null kalau tidak valid. */
     fun normalizeUrl(input: String): String? {
         val trimmed = input.trim()
-        if (!trimmed.startsWith("http://", ignoreCase = true) &&
-            !trimmed.startsWith("https://", ignoreCase = true)
-        ) return null
+        val isHttps = trimmed.startsWith("https://", ignoreCase = true)
+        val isHttp = trimmed.startsWith("http://", ignoreCase = true)
+        if (!isHttps && !(isHttp && BuildConfig.DEBUG)) return null
         val withSlash = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
         return withSlash.toHttpUrlOrNull()?.toString()
     }
 
     private fun rebuild() {
         val base = baseUrl
+        // Release: hanya TLS modern (tanpa CLEARTEXT), jadi http:// ditolak oleh OkHttp sendiri.
+        val connectionSpecs = if (BuildConfig.DEBUG) {
+            listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.COMPATIBLE_TLS, ConnectionSpec.CLEARTEXT)
+        } else {
+            listOf(ConnectionSpec.MODERN_TLS)
+        }
         val plainClient = OkHttpClient.Builder()
+            .connectionSpecs(connectionSpecs)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)

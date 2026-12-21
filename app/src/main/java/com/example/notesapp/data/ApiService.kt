@@ -17,6 +17,10 @@ interface ApiService {
     @POST("auth/login")
     suspend fun login(@Body body: AuthRequest): AuthResponse
 
+    /** Mencabut sesi di server (access token dan refresh token tidak bisa dipakai lagi). */
+    @POST("auth/logout")
+    suspend fun logout(): Response<Unit>
+
     @GET("notes")
     suspend fun getNotes(): List<Note>
 

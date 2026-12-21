@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.notesapp.BuildConfig
 import com.example.notesapp.data.ApiClient
 import com.example.notesapp.data.AuthRequest
 import com.example.notesapp.data.ErrorBody
@@ -13,8 +14,14 @@ import com.example.notesapp.data.NoteRequest
 import com.example.notesapp.data.PinRequest
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.net.UnknownServiceException
+import javax.net.ssl.SSLException
 
 class AppViewModel : ViewModel() {
 
@@ -37,6 +44,9 @@ class AppViewModel : ViewModel() {
     var saving by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
+
+    var loggingOut by mutableStateOf(false)
+        private set
 
     var editorOpen by mutableStateOf(false)
         private set
@@ -64,13 +74,27 @@ class AppViewModel : ViewModel() {
                 else -> "Terjadi kesalahan pada server (${e.code()})"
             }
         }
-        is IOException -> "Tidak dapat terhubung ke server. Periksa koneksi dan alamat server."
+        is IOException -> connectionMessage(e)
         else -> e.message ?: "Terjadi kesalahan"
+    }
+
+    /** Pesan spesifik supaya penyebab gagal konek langsung kelihatan (alamat yang dipakai + alasannya). */
+    private fun connectionMessage(e: IOException): String {
+        val reason = when (e) {
+            is UnknownHostException -> "alamat server tidak ditemukan"
+            is SocketTimeoutException -> "server tidak merespons (timeout)"
+            is ConnectException -> "koneksi ditolak atau server tidak berjalan"
+            is SSLException -> "gagal membuat koneksi aman (HTTPS/sertifikat)"
+            is UnknownServiceException -> "koneksi http:// diblokir (build release wajib https://)"
+            else -> e.javaClass.simpleName
+        }
+        val detail = e.message?.take(120)?.let { " [$it]" }.orEmpty()
+        return "Tidak dapat terhubung ke ${ApiClient.baseUrl}: $reason.$detail"
     }
 
     private fun handleError(e: Throwable) {
         if (e is HttpException && e.code() == 401 && loggedIn) {
-            logout()
+            clearLocalSession()
             error = "Sesi berakhir, silakan masuk lagi"
         } else {
             error = errorMessage(e)
@@ -100,7 +124,29 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Keluar: sesi dicabut di server dulu supaya token yang sudah dikeluarkan tidak bisa
+     * dipakai lagi. Kalau server tidak terjangkau, tetap keluar di perangkat ini.
+     */
     fun logout() {
+        if (loggingOut) return
+        viewModelScope.launch {
+            loggingOut = true
+            val revoked = try {
+                val res = withTimeoutOrNull(8_000) { ApiClient.api.logout() }
+                // 401/403 = sesi sudah tidak berlaku di server, jadi hasilnya sama saja
+                res != null && (res.isSuccessful || res.code() == 401 || res.code() == 403)
+            } catch (e: Exception) {
+                false
+            }
+            clearLocalSession()
+            loggingOut = false
+            error = if (revoked) null
+            else "Kamu sudah keluar di perangkat ini, tetapi sesi di server belum bisa dicabut (tidak ada koneksi)."
+        }
+    }
+
+    private fun clearLocalSession() {
         ApiClient.tokenStore.clearSession()
         loggedIn = false
         email = ""
@@ -114,7 +160,8 @@ class AppViewModel : ViewModel() {
     /** Mengembalikan pesan error, atau null kalau berhasil. */
     fun updateServerUrl(input: String): String? {
         val normalized = ApiClient.normalizeUrl(input)
-            ?: return "Alamat harus berupa URL yang valid, diawali http:// atau https://"
+            ?: return if (BuildConfig.DEBUG) "Alamat harus berupa URL yang valid, diawali http:// atau https://"
+            else "Alamat harus berupa URL yang valid dan diawali https://"
         ApiClient.setBaseUrl(normalized)
         return null
     }

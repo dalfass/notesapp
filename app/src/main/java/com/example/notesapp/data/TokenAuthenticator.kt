@@ -18,7 +18,11 @@ class TokenAuthenticator(
 
     override fun authenticate(route: Route?, response: Response): Request? {
         val request = response.request
-        if (request.url.encodedPath.contains("/auth/")) return null
+        val path = request.url.encodedPath
+        // Endpoint tanpa token (atau yang justru dipakai untuk refresh) tidak perlu di-refresh
+        if (path.endsWith("/auth/login") || path.endsWith("/auth/register") || path.endsWith("/auth/refresh")) {
+            return null
+        }
         val sentToken = request.header("Authorization")?.removePrefix("Bearer ") ?: return null
         if (responseCount(response) >= 2) return null // sudah pernah diulang
 
